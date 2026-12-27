@@ -2,12 +2,12 @@
 
 <p align="center">
   <strong>AI-enhanced academic paper discovery with hybrid ranking</strong><br>
-  Powered by <a href="https://openalex.org/">OpenAlex</a> (260M+ scholarly works) · Scopus verification · Local AI summaries
+  Powered by <a href="https://openalex.org/">OpenAlex</a> (260M+ scholarly works) · Scopus verification · AI summaries (local or hosted)
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Papers-260M+-blue" alt="Papers">
-  <img src="https://img.shields.io/badge/AI-Ollama%20%2F%20Llama-green" alt="AI">
+  <img src="https://img.shields.io/badge/AI-Ollama%20%2F%20Gemini-green" alt="AI">
   <img src="https://img.shields.io/badge/Cost-Free-brightgreen" alt="Free">
   <img src="https://img.shields.io/badge/License-MIT-yellow" alt="MIT">
 </p>
@@ -27,13 +27,13 @@ Large language models like ChatGPT and Gemini often **hallucinate citations** �
 | Citation export (BibTeX/APA) | ❌ Unreliable | ❌ | ✅ Formatted correctly |
 | Excel bulk export | ❌ | ❌ | ✅ |
 | Advanced filters | ❌ Limited | ❌ Basic | ✅ Year, citations, type, author, OA |
-| Hybrid ranking algorithm | ❌ | ❌ Opaque | ✅ Relevance 50% + Citations 30% + Recency 20% |
+| Transparent hybrid ranking | ❌ | ❌ Opaque | ✅ Relevance 50% + Citations 30% + Recency 20% |
 | Open source & self-hosted | ❌ | ❌ | ✅ |
 
 ## Features
 
-- **Hybrid Ranking** — Papers scored by relevance (50%), citation count (30%), and recency (20%)
-- **AI Summaries** — Local Llama/Ollama integration (free, private, no API key needed)
+- **Hybrid Ranking** — Papers scored by relevance (50%), citation count (30%), and recency (20%). See [How ranking works](#how-ranking-works)
+- **AI Summaries** — Local models through Ollama (private, no API key) or a hosted model (Gemini, OpenAI)
 - **Scopus Verification** — Shows "Scopus Indexed" badge with direct Scopus links
 - **Advanced Filters** — Year range, minimum citations, paper type, author name, open access only
 - **Citation Export** — BibTeX and APA format, single paper or batch
@@ -48,7 +48,7 @@ Large language models like ChatGPT and Gemini often **hallucinate citations** �
 │  Frontend   │────▶│   Backend (FastAPI)   │────▶│   OpenAlex API  │
 │  Next.js    │     │                      │     │   260M+ papers  │
 │  Tailwind   │     │  ┌────────────────┐  │     └─────────────────┘
-│  shadcn/ui  │     │  │ Ollama (Llama) │  │     ┌─────────────────┐
+│  shadcn/ui  │     │  │ Ollama/Gemini  │  │     ┌─────────────────┐
 └─────────────┘     │  │ AI Summaries   │  │────▶│   Scopus API    │
                     │  └────────────────┘  │     │   Verification  │
                     └──────────────────────┘     └─────────────────┘
@@ -65,7 +65,7 @@ Large language models like ChatGPT and Gemini often **hallucinate citations** �
 ### 1. Clone & Configure
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/scholar-ai.git
+git clone https://github.com/haynafi/scholar-ai.git
 cd scholar-ai
 
 # Create environment file
@@ -101,6 +101,8 @@ ollama pull llama3.1
 
 The backend auto-detects Ollama and enables AI summaries — no configuration needed.
 
+On hardware too small to run a model, set `GEMINI_API_KEY` instead ([create a key](https://aistudio.google.com/apikey)). Titles and abstracts are then sent to Google, and free-tier input may be used to improve their products.
+
 ## Configuration
 
 Copy `.env.example` to `.env` and customize:
@@ -108,13 +110,15 @@ Copy `.env.example` to `.env` and customize:
 | Variable | Description | Default |
 |---|---|---|
 | `APP_ENV` | `development` or `production` | `development` |
-| `LLM_PROVIDER` | `auto`, `ollama`, or `openai` | `auto` |
+| `LLM_PROVIDER` | `auto`, `ollama`, `gemini`, or `openai` | `auto` |
+| `GEMINI_API_KEY` | Key from Google AI Studio | — |
+| `GEMINI_MODEL` | Gemini model name | `gemini-3.5-flash-lite` |
 | `OLLAMA_MODEL` | Ollama model name | `llama3.2` |
 | `SCOPUS_API_KEY` | Free key from [dev.elsevier.com](https://dev.elsevier.com) | — |
 | `OPENALEX_EMAIL` | Email for faster API rate limits | — |
 | `CORS_ORIGINS` | Allowed frontend origins | `*` |
 
-See `.env.example` for all options including rate limits and OpenAI fallback.
+See `.env.example` for all options including rate limits and OpenAI.
 
 ## API Endpoints
 
@@ -122,18 +126,36 @@ See `.env.example` for all options including rate limits and OpenAI fallback.
 |---|---|---|---|
 | `GET` | `/search` | Search papers with hybrid ranking | 30/min |
 | `GET` | `/scopus/check` | Check Scopus indexing by DOI | 20/min |
-| `POST` | `/summarize` | AI paper summary (Ollama/OpenAI) | 10/min |
+| `POST` | `/summarize` | AI paper summary (Ollama/Gemini/OpenAI) | 10/min |
 | `POST` | `/cite` | Generate BibTeX or APA citation | 30/min |
 | `POST` | `/cite/batch` | Batch citation export | 5/min |
 | `GET` | `/export` | Export results to Excel (.xlsx) | 5/min |
 | `GET` | `/trending` | Publication trends by field | 30/min |
 | `GET` | `/health` | System status & feature availability | 60/min |
 
+## How ranking works
+
+For the `relevance` sort, the 50 most relevant works that OpenAlex returns for a query are re-ranked by
+
+```
+score = 0.5 × relevance + 0.3 × citations + 0.2 × recency
+```
+
+Each signal is scaled to 0–1: relevance and citations are divided by the highest value in those 50 results, and recency is the position of the publication year inside the selected year range.
+
+Limitations: the weights were chosen by hand and have not yet been evaluated against human relevance judgements, and scores are only comparable within one result page.
+
+## Tests
+
+```bash
+python -m unittest tests.test_main
+```
+
 ## Tech Stack
 
 - **Backend**: Python 3, FastAPI, slowapi (rate limiting)
 - **Frontend**: Next.js, TypeScript, Tailwind CSS, shadcn/ui, Lucide Icons
-- **AI**: Ollama + Llama 3 (local, free) · OpenAI (optional fallback)
+- **AI**: Ollama (local) · Gemini or OpenAI (hosted)
 - **Data**: OpenAlex API (260M+ works) · Scopus API (indexing verification)
 
 ## Production Deployment
@@ -150,6 +172,8 @@ Production mode enables:
 - API docs hidden
 - Binds to `0.0.0.0` for reverse proxy / tunnel access
 - Structured logging with request timing
+
+To run on a small ARM board behind a Cloudflare Tunnel, see [docs/deploy-stb.md](docs/deploy-stb.md).
 
 ## Data Sources & Credibility
 

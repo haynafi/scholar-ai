@@ -57,6 +57,8 @@ export interface HealthResponse {
   environment: string;
   ai_enabled: boolean;
   ai_provider: string;
+  ai_model: string | null;
+  gemini_configured: boolean;
   ollama_available: boolean;
   ollama_model: string | null;
   openai_configured: boolean;

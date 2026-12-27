@@ -127,12 +127,20 @@ AUTOCOMPLETE_URL = f"{OPENALEX_BASE}/autocomplete/works"
 REQUEST_TIMEOUT = 15
 OPENALEX_EMAIL = os.getenv("OPENALEX_EMAIL", "")
 
-# LLM Config — Ollama (free, local) is preferred; OpenAI is optional fallback
+# LLM Config — auto mode tries local Ollama, then Gemini, then OpenAI
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2")
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
-LLM_PROVIDER = os.getenv("LLM_PROVIDER", "auto")  # "ollama", "openai", or "auto"
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "auto")  # "ollama", "gemini", "openai", or "auto"
+
+# Ranking weights
+WEIGHT_RELEVANCE = 0.5
+WEIGHT_CITATIONS = 0.3
+WEIGHT_RECENCY = 0.2
 
 # Scopus API (optional, free key from dev.elsevier.com)
 SCOPUS_API_KEY = os.getenv("SCOPUS_API_KEY", "")
@@ -147,6 +155,18 @@ def normalize(value, max_value):
     if not value or not max_value:
         return 0
     return value / max_value
+
+
+def hybrid_score(relevance, max_relevance, citations, max_citations, year, start_year, end_year):
+    """Weighted score in [0, 1]. Each signal is scaled to [0, 1] first, because
+    OpenAlex relevance_score is unbounded and would otherwise swamp the rest."""
+    year_range = max(end_year - start_year, 1)
+    recency = normalize(year - start_year, year_range) if year else 0
+    return (
+        normalize(relevance, max_relevance) * WEIGHT_RELEVANCE
+        + normalize(citations, max_citations) * WEIGHT_CITATIONS
+        + min(max(recency, 0), 1) * WEIGHT_RECENCY
+    )
 
 
 def reconstruct_abstract(inv_index):
@@ -286,19 +306,13 @@ def get_scopus_search_url(title: str) -> str:
     return f"https://www.scopus.com/results/results.uri?sort=plf-f&src=s&sot=b&sdt=b&sl=50&s=TITLE%28{quote(title)}%29"
 
 
-def build_paper_result(item, start_year, end_year, max_citations):
+def build_paper_result(item, start_year, end_year, max_citations, max_relevance):
     relevance = item.get("relevance_score") or 0
     citations = item.get("cited_by_count", 0)
     year = item.get("publication_year", 0)
 
-    citation_score = normalize(citations, max_citations) if max_citations else 0
-    year_range = max(end_year - start_year, 1)
-    recency_score = normalize(year - start_year, year_range) if year else 0
-
-    final_score = (
-        relevance * 0.5 +
-        citation_score * 0.3 +
-        recency_score * 0.2
+    final_score = hybrid_score(
+        relevance, max_relevance, citations, max_citations, year, start_year, end_year
     )
 
     abstract_raw = reconstruct_abstract(item.get("abstract_inverted_index"))
@@ -433,11 +447,12 @@ def search_papers(
         }
 
     max_citations = max([p.get("cited_by_count", 0) for p in papers]) or 1
+    max_relevance = max([p.get("relevance_score") or 0 for p in papers]) or 1
     ranked_results = []
     journal_set = set()
 
     for item in papers:
-        paper = build_paper_result(item, start_year, end_year, max_citations)
+        paper = build_paper_result(item, start_year, end_year, max_citations, max_relevance)
         journal_set.add(paper["journal"])
         ranked_results.append(paper)
 
@@ -489,11 +504,15 @@ def get_active_llm_provider():
     """Determine which LLM provider to use."""
     if LLM_PROVIDER == "openai" and OPENAI_API_KEY:
         return "openai"
+    if LLM_PROVIDER == "gemini" and GEMINI_API_KEY:
+        return "gemini"
     if LLM_PROVIDER == "ollama":
         return "ollama"
-    # auto mode: try Ollama first (free), then OpenAI
+    # auto mode: local Ollama first, then Gemini, then OpenAI
     if check_ollama_available():
         return "ollama"
+    if GEMINI_API_KEY:
+        return "gemini"
     if OPENAI_API_KEY:
         return "openai"
     return None
@@ -516,6 +535,37 @@ def summarize_with_ollama(prompt: str) -> str:
     )
     resp.raise_for_status()
     return resp.json()["message"]["content"].strip()
+
+
+def summarize_with_gemini(prompt: str) -> str:
+    """Generate summary using the Gemini Interactions API."""
+    resp = requests.post(
+        GEMINI_URL,
+        headers={"x-goog-api-key": GEMINI_API_KEY, "Api-Revision": "2026-05-20"},
+        json={
+            "model": GEMINI_MODEL,
+            "input": prompt,
+            "store": False,
+            # The token limit includes thinking tokens, so keep thinking minimal
+            "generation_config": {"thinking_level": "minimal", "max_output_tokens": 600},
+        },
+        timeout=30
+    )
+    resp.raise_for_status()
+    text = "".join(
+        part.get("text", "")
+        for step in resp.json().get("steps", [])
+        if step.get("type") == "model_output"
+        for part in step.get("content", [])
+        if part.get("type") == "text"
+    ).strip()
+    if not text:
+        raise requests.RequestException("Gemini returned no text")
+    return text
+
+
+def get_model_name(provider):
+    return {"ollama": OLLAMA_MODEL, "gemini": GEMINI_MODEL, "openai": OPENAI_MODEL}.get(provider)
 
 
 def summarize_with_openai(prompt: str) -> str:
@@ -549,7 +599,7 @@ def summarize_paper(request: Request, body: dict):
     if not provider:
         raise HTTPException(
             status_code=503,
-            detail="No AI provider available. Install Ollama (free) or set OPENAI_API_KEY in .env"
+            detail="No AI provider available. Install Ollama, or set GEMINI_API_KEY or OPENAI_API_KEY in .env"
         )
 
     title = body.get("title", "")
@@ -572,6 +622,9 @@ def summarize_paper(request: Request, body: dict):
         if provider == "ollama":
             logger.info(f"Summarizing with Ollama ({OLLAMA_MODEL})")
             summary = summarize_with_ollama(prompt)
+        elif provider == "gemini":
+            logger.info(f"Summarizing with Gemini ({GEMINI_MODEL})")
+            summary = summarize_with_gemini(prompt)
         else:
             logger.info(f"Summarizing with OpenAI ({OPENAI_MODEL})")
             summary = summarize_with_openai(prompt)
@@ -584,6 +637,8 @@ def summarize_paper(request: Request, body: dict):
         )
     except requests.RequestException as e:
         logger.error(f"LLM API error ({provider}): {e}")
+        if e.response is not None and e.response.status_code == 429:
+            raise HTTPException(status_code=429, detail="The AI quota is used up for now. Please try again later.")
         error_msg = "AI summary service is temporarily unavailable. "
         if provider == "ollama":
             error_msg += "Make sure Ollama is running on your system."
@@ -756,8 +811,10 @@ def health_check(request: Request):
         "environment": APP_ENV,
         "ai_enabled": provider is not None,
         "ai_provider": provider or "none",
+        "ai_model": get_model_name(provider),
         "ollama_available": ollama_ok,
         "ollama_model": OLLAMA_MODEL if ollama_ok else None,
+        "gemini_configured": bool(GEMINI_API_KEY),
         "openai_configured": bool(OPENAI_API_KEY),
         "scopus_enabled": bool(SCOPUS_API_KEY),
         "data_source": "OpenAlex (260M+ scholarly works)"

@@ -40,7 +40,7 @@ export default function Home() {
           console.log("Health check response:", h);
           setAiEnabled(h.ai_enabled);
           setAiProvider(h.ai_provider || "none");
-          setAiModel(h.ollama_model || null);
+          setAiModel(h.ai_model || null);
           setScopusEnabled(h.scopus_enabled || false);
         })
         .catch((err) => {
@@ -51,7 +51,7 @@ export default function Home() {
               .then((h) => {
                 setAiEnabled(h.ai_enabled);
                 setAiProvider(h.ai_provider || "none");
-                setAiModel(h.ollama_model || null);
+                setAiModel(h.ai_model || null);
                 setScopusEnabled(h.scopus_enabled || false);
               })
               .catch((err2) => console.error("Health check retry failed:", err2));
@@ -135,7 +135,7 @@ export default function Home() {
             {aiEnabled && (
               <Badge variant="secondary" className="text-[10px] gap-1 hidden sm:flex">
                 <Sparkles className="h-3 w-3" />
-                AI: {aiProvider === "ollama" ? (aiModel || "Llama") : "OpenAI"}
+                AI: {aiModel || aiProvider}
               </Badge>
             )}
             <Badge variant="outline" className="text-[10px] gap-1">
