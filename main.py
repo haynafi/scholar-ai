@@ -614,7 +614,7 @@ def summarize_paper(request: Request, body: dict):
     prompt = (
         "You are a research assistant. Summarize this academic paper in 3-4 clear sentences. "
         "Focus on: (1) the research objective, (2) the methodology, (3) key findings. "
-        "Use simple language accessible to graduate students.\n\n"
+        "Use simple language accessible to graduate students. Write plain text only, without Markdown, lists or headings.\n\n"
         f"Title: {title}\n\nAbstract: {abstract}"
     )
 
