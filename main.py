@@ -43,7 +43,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)  # Always log INFO for our app
 
-logger.info(f"Starting ScholarAI API — env={APP_ENV}")
+logger.info(f"Starting SariPaper API — env={APP_ENV}")
 
 # ---------------------------
 # Rate Limiter
@@ -56,7 +56,7 @@ limiter = Limiter(key_func=get_remote_address)
 # ---------------------------
 
 app = FastAPI(
-    title="ScholarAI - Academic Research Search",
+    title="SariPaper - Academic Research Search",
     description="AI-enhanced academic research paper discovery with hybrid ranking, "
                 "powered by OpenAlex (260M+ scholarly works). "
                 "Features: AI summaries, advanced filtering, citation export.",

@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ScholarAI - Academic Research Search",
+  title: "SariPaper - Academic Research Search",
   description:
     "AI-enhanced academic research paper discovery. Search 260M+ scholarly works with hybrid ranking, AI summaries, and citation export.",
 };

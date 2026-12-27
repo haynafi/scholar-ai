@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+!.env.example
+.venv
+__pycache__
+*.pyc
+web
+README.md
+start-services.bat
+.DS_Store

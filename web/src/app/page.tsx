@@ -127,7 +127,7 @@ export default function Home() {
               <GraduationCap className="h-5 w-5 text-primary-foreground" />
             </div>
             <div>
-              <h1 className="text-sm sm:text-base font-bold leading-none">ScholarAI</h1>
+              <h1 className="text-sm sm:text-base font-bold leading-none">SariPaper</h1>
               <p className="text-[10px] text-muted-foreground hidden sm:block">Academic Research Search</p>
             </div>
           </div>
@@ -326,7 +326,7 @@ export default function Home() {
               <Github className="h-4 w-4" />
             </a>
             <GraduationCap className="h-3.5 w-3.5" />
-            ScholarAI v2.0 - Powered by OpenAlex
+            SariPaper v2.0 - Powered by OpenAlex
           </div>
           
         </div>

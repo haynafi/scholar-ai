@@ -1,0 +1,11 @@
+{$DOMAIN} {
+	encode gzip
+
+	handle_path /api/* {
+		reverse_proxy backend:9999
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

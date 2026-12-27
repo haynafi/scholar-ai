@@ -1,0 +1,6 @@
+@echo off
+echo Starting ScholarAI Backend...
+start "ScholarAI-Backend" /MIN cmd /c "cd /d F:\jagodev\scholar-ai && F:\jagodev\scholar-ai\.venv\Scripts\python.exe main.py"
+
+echo Starting Cloudflare Tunnel...
+start "Cloudflare-Tunnel" /MIN cmd /c "cloudflared tunnel --config C:\Users\devta\.cloudflared\config.yml run scholar-ai-api"

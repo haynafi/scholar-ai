@@ -1,4 +1,4 @@
-# ScholarAI — Academic Research Search Engine
+# SariPaper — Academic Research Search Engine
 
 <p align="center">
   <strong>AI-enhanced academic paper discovery with hybrid ranking</strong><br>
@@ -14,11 +14,11 @@
 
 ---
 
-## Why ScholarAI?
+## Why SariPaper?
 
-Large language models like ChatGPT and Gemini often **hallucinate citations** — generating fake paper titles, non-existent DOIs, and fabricated authors. ScholarAI solves this by searching real academic databases directly.
+Large language models like ChatGPT and Gemini often **hallucinate citations** — generating fake paper titles, non-existent DOIs, and fabricated authors. SariPaper solves this by searching real academic databases directly.
 
-| | ChatGPT / Gemini | Google Scholar | **ScholarAI** |
+| | ChatGPT / Gemini | Google Scholar | **SariPaper** |
 |---|---|---|---|
 | Real papers with DOIs | ❌ Often hallucinated | ✅ | ✅ |
 | Live citation counts | ❌ | ✅ | ✅ |

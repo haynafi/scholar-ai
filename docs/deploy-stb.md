@@ -23,13 +23,13 @@ sudo -u scholar cp .env.example .env
 sudo -u scholar nano .env
 sudo chmod 600 .env
 ```
-Set `APP_ENV=production`, `LLM_PROVIDER=gemini`, `GEMINI_API_KEY`, `CORS_ORIGINS=https://scholar-ai.jagodev.com`, and `SCOPUS_API_KEY` / `OPENALEX_EMAIL` if you use them. Never commit `.env`.
+Set `APP_ENV=production`, `LLM_PROVIDER=gemini`, `GEMINI_API_KEY`, `CORS_ORIGINS=https://saripaper.jagodev.com`, and `SCOPUS_API_KEY` / `OPENALEX_EMAIL` if you use them. Never commit `.env`.
 
 ## 3. Run as a service
 Create `/etc/systemd/system/scholar-ai.service`:
 ```ini
 [Unit]
-Description=ScholarAI API
+Description=SariPaper API
 After=network-online.target
 Wants=network-online.target
 
@@ -55,7 +55,7 @@ curl -LO https://github.com/cloudflare/cloudflared/releases/latest/download/clou
 sudo dpkg -i cloudflared-linux-arm64.deb
 cloudflared tunnel login
 cloudflared tunnel create scholar-ai-stb
-cloudflared tunnel route dns --overwrite-dns scholar-ai-stb api-scholar-ai.jagodev.com
+cloudflared tunnel route dns --overwrite-dns scholar-ai-stb api-saripaper.jagodev.com
 sudo mkdir -p /etc/cloudflared
 sudo cp ~/.cloudflared/<TUNNEL-ID>.json /etc/cloudflared/
 ```
@@ -64,13 +64,13 @@ Create `/etc/cloudflared/config.yml`:
 tunnel: <TUNNEL-ID>
 credentials-file: /etc/cloudflared/<TUNNEL-ID>.json
 ingress:
-  - hostname: api-scholar-ai.jagodev.com
+  - hostname: api-saripaper.jagodev.com
     service: http://127.0.0.1:9999
   - service: http_status:404
 ```
 ```bash
 sudo cloudflared service install
-curl https://api-scholar-ai.jagodev.com/health
+curl https://api-saripaper.jagodev.com/health
 ```
 
 ## Update later
